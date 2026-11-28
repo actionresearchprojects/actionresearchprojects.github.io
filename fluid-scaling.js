@@ -124,15 +124,42 @@
     }
   }
 
+  /*
+   * reCAPTCHA picture-puzzle fix (support + contact forms).
+   *
+   * Google adds the puzzle ("Select all images with...") as a box directly
+   * inside <body>, and sizes it from the real browser window. Because <body>
+   * is zoomed, the puzzle box gets shrunk/cropped on screens narrower than
+   * 1440px (e.g. Windows laptops with display scaling) - only the blue header
+   * shows. Undo the body zoom on that one box so it shows at its true size.
+   */
+  function fixRecaptchaZoom() {
+    var z = parseFloat(document.body.style.zoom) || 1;
+    var frames = document.querySelectorAll('iframe[src*="recaptcha"][src*="bframe"]');
+    for (var i = 0; i < frames.length; i++) {
+      var el = frames[i];
+      while (el.parentElement && el.parentElement !== document.body) el = el.parentElement;
+      if (el.parentElement === document.body) el.style.zoom = String(1 / z);
+    }
+  }
+
+  function watchRecaptcha() {
+    if (!window.MutationObserver || !document.querySelector('.g-recaptcha')) return;
+    new MutationObserver(fixRecaptchaZoom).observe(document.body, { childList: true });
+    fixRecaptchaZoom();
+  }
+
   function runAll() {
     update();
     fixIframePosition();
+    fixRecaptchaZoom();
   }
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', runAll);
+    document.addEventListener('DOMContentLoaded', function () { runAll(); watchRecaptcha(); });
   } else {
     runAll();
+    watchRecaptcha();
   }
 
   window.addEventListener('resize', runAll);
