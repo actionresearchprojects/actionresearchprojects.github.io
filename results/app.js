@@ -357,7 +357,7 @@ function comfortMeaning(rows, si) {
       '<h3>Where in the house they notice them</h3>' + hbars(cntPairs(rows, 'd22_where_house'), answered(rows, 'd22_where_house')) +
       '<h3>Where in a room</h3>' + hbars(cntPairs(rows, 'd23_where_room'), answered(rows, 'd23_where_room')) +
       '<h3>When</h3>' + hbars(cntPairs(rows, 'd24_time_of_day'), answered(rows, 'd24_time_of_day')) +
-    '</div></div>' + comfortChecks(rows, one) + '</section>';
+    '</div></div>' + quickRead(comfortTakeaways(rows)) + comfortChecks(rows, one) + '</section>';
   return html;
 }
 
@@ -381,6 +381,115 @@ function comfortChecks(rows, one) {
   if (self) out += flag('warn', 'Mode', '<b>' + self + ' of ' + rows.length + ' were self-filled.</b> Self-filled forms skip the room observations (doors, people, fans, curtains), and answers may bunch at “OK” more than when Glory asks.');
   if (!out) out = flag('good', 'Clean', 'No duplicates, missing IDs, old app versions or long-open forms in this selection.');
   return '<h2>Data checks before quoting these numbers</h2>' + out;
+}
+
+/* ------------------------------------------------ quick read (automatic) */
+// Light conclusions from simple rules. Kept folded away at the foot of Part 2:
+// prompts to look closer, not findings.
+function quickRead(items) {
+  if (!items.length) return '';
+  return '<details class="quick card"><summary><b>Quick read</b> <span class="note">· ' + items.length + ' light conclusions, worked out automatically · click to open</span></summary><ul>' +
+    items.map(function (t) { return '<li>' + t + '</li>'; }).join('') +
+    '</ul><p class="note">Made by simple rules from the responses in your selection. Treat them as pointers to look closer at, not findings, and check them against Part 1.</p></details>';
+}
+function frac(a, b) { return b ? a / b : 0; }
+function ids(L) { var u = []; L.map(who).forEach(function (w) { if (u.indexOf(w) < 0) u.push(w); }); return esc(u.join(', ')); }
+
+function comfortTakeaways(rows) {
+  var out = [], n = rows.length; if (!n) return out;
+  var is = function (k, v) { return rows.filter(function (o) { return String(o[k]) === String(v); }); };
+  var aNow = answered(rows, 'c15_sensation_now'), okNow = is('c15_sensation_now', 0).length;
+  var cold = 0, warm = 0, wind = 0;
+  rows.forEach(function (o) { var g = wordsGroup(o); if (/^Cool/.test(g)) cold++; if (/^Warm/.test(g)) warm++; if (/wind/.test(g)) wind++; });
+
+  var notComfy = is('c17_comfortable', 0);
+  out.push(notComfy.length ? notComfy.length + ' of ' + n + ' said they weren’t comfortable (' + ids(notComfy) + ').' : 'Everyone (' + n + ') said they were comfortable.');
+
+  var c = count(rows, 'c15_sensation_now'), m = mean(c);
+  if (frac(okNow, aNow) >= 0.7 && frac(cold + warm, n) >= 0.5) {
+    var parts = [];
+    if (cold) parts.push(cold + ' called it cool or cold' + (wind >= cold / 2 ? ' (mostly because of the wind)' : ''));
+    if (warm) parts.push(warm + ' called it warm or hot');
+    out.push('Most picked “OK” on the scale (' + okNow + ' of ' + aNow + '), but in their own words ' + parts.join(' and ') + '. The 7-point scale may be flattening real differences.');
+  } else if (aNow) {
+    out.push('On the scale the room felt ' + (m <= -0.7 ? 'on the cool side' : m >= 0.7 ? 'on the warm side' : 'about neutral') + ' on average (' + (m >= 0 ? '+' : '') + m.toFixed(1) + ' from −3 cold to +3 hot).');
+  }
+  var wantC = rows.filter(function (o) { return +o.c16_preference < 0; }).length, wantW = rows.filter(function (o) { return +o.c16_preference > 0; }).length;
+  if (frac(wantC + wantW, answered(rows, 'c16_preference')) >= 0.3) out.push((wantC >= wantW ? wantC + ' would like it colder' : wantW + ' would like it warmer') + ' (' + wantC + ' colder, ' + wantW + ' warmer, the rest no change).');
+
+  // change against the round before (one round ticked) or across the ticked rounds
+  var days = S.sel.slice().sort(), g = byRound(S.rows), a, b;
+  if (days.length === 1) { var i = S.rounds.indexOf(days[0]); if (i > 0) { a = S.rounds[i - 1]; b = days[0]; } }
+  else { a = days[0]; b = days[days.length - 1]; }
+  if (a && b) {
+    var A = g[a], B = g[b], ch = [];
+    var ma = mean(count(A, 'c15_sensation_now')), mb = mean(count(B, 'c15_sensation_now'));
+    if (Math.abs(mb - ma) >= 0.5) ch.push('the room felt ' + (mb > ma ? 'warmer' : 'cooler') + ' on the scale (' + (ma >= 0 ? '+' : '') + ma.toFixed(1) + ' → ' + (mb >= 0 ? '+' : '') + mb.toFixed(1) + ')');
+    var fa = frac(A.filter(function (o) { return o.b7_used_fan === '1'; }).length, A.length), fb = frac(B.filter(function (o) { return o.b7_used_fan === '1'; }).length, B.length);
+    if (Math.abs(fb - fa) >= 0.3) ch.push('fan use went ' + (fb > fa ? 'up' : 'down') + ' (' + pct(fa * A.length, A.length) + ' → ' + pct(fb * B.length, B.length) + ')');
+    var ba = frac(A.filter(function (o) { return +o.d21_mosquito_bother > 0; }).length, A.length), bb = frac(B.filter(function (o) { return +o.d21_mosquito_bother > 0; }).length, B.length);
+    if (Math.abs(bb - ba) >= 0.1) ch.push('more were bothered by mosquitoes'.replace('more', bb > ba ? 'more' : 'fewer') + ' (' + pct(ba * A.length, A.length) + ' → ' + pct(bb * B.length, B.length) + ')');
+    out.push(ch.length ? (days.length === 1 ? 'Compared with the round before (' + nice(a) + '): ' : 'From ' + nice(a) + ' to ' + nice(b) + ': ') + ch.join('; ') + '.' : 'Not much change from ' + nice(a) + ' to ' + nice(b) + ' in how the room felt, fan use or mosquitoes.');
+  }
+
+  var multiRounds = Object.keys(byRound(rows)).length > 1;
+  var noFan = is('b7_used_fan', 0), health = noFan.filter(function (o) { return fanReason(o).indexOf('Health') === 0; });
+  if (frac(noFan.length, n) >= 0.8 && health.length) out.push('Hardly anyone used a fan, and ' + health.length + (multiRounds ? ' answers gave' : ' gave') + ' a health worry as the reason (' + ids(health) + '). Worth a conversation before the hot season, or fans may go unused when they’re needed.');
+  else if (frac(n - noFan.length, n) >= 0.6) out.push('Most used a fan last night (' + (n - noFan.length) + ' of ' + n + ').');
+
+  var wc = is('b12_woke_hot_cold', 2).length, wh = is('b12_woke_hot_cold', 1).length;
+  if (wc + wh >= 2 || frac(wc + wh, n) >= 0.15) out.push((wc + wh) + ' woke in the night because of temperature (' + wc + ' too cold, ' + wh + ' too hot).');
+
+  // same room, same night, very different answers
+  var spread = [], gr = byRound(rows), multiR = Object.keys(gr).length > 1;
+  Object.keys(gr).sort().forEach(function (d) {
+    ['1', '2', '3', '4'].forEach(function (bd) {
+      var L = gr[d].filter(function (o) { return o.b_bedroom === bd && o.b6_bedroom_last_night !== undefined && o.b6_bedroom_last_night !== ''; });
+      if (L.length < 3) return;
+      var v = L.map(function (o) { return +o.b6_bedroom_last_night; }), lo = Math.min.apply(null, v), hi = Math.max.apply(null, v);
+      if (hi - lo >= 3) spread.push(C.b_bedroom[bd] + (multiR ? ' (' + nice(d) + ')' : '') + ': ' + SENS[lo].toLowerCase() + ' to ' + SENS[hi].toLowerCase());
+    });
+  });
+  if (spread.length) out.push('Girls in the same bedroom on the same night answered very differently: ' + esc(spread.join('; ')) + '. Where each bed sits (window, door, fan) may matter more than the room as a whole.');
+
+  var bothered = rows.filter(function (o) { return +o.d21_mosquito_bother > 0; }).length;
+  var wh2 = count(rows, 'd22_where_house', true), tod = count(rows, 'd24_time_of_day', true), nw = answered(rows, 'd22_where_house'), nt = answered(rows, 'd24_time_of_day');
+  var topW = Object.keys(wh2).sort(function (x, y) { return wh2[y] - wh2[x]; })[0], topT = Object.keys(tod).sort(function (x, y) { return tod[y] - tod[x]; })[0];
+  if (topW && frac(wh2[topW], nw) >= 0.4) out.push('Mosquitoes: ' + (bothered ? bothered + ' of ' + n + ' were bothered ' + (multiRounds ? 'on the night before their survey' : 'last night') + '. They’re' : 'nobody was bothered ' + (multiRounds ? 'on the night before their survey' : 'last night') + ', but they’re') + ' noticed most in the ' + C.d22_where_house[topW].toLowerCase() + (topT && frac(tod[topT], nt) >= 0.5 ? ', ' + (topT === '4' ? 'at night' : 'in the ' + C.d24_time_of_day[topT].toLowerCase()) : '') + '. That’s where screens or checks would help most.');
+
+  var self = is('mode', 'self').length;
+  if (frac(self, n) >= 0.5) out.push('Caveat: ' + self + ' of ' + n + ' filled the form in themselves, which can make answers bunch in the middle of the scale.');
+  return out;
+}
+
+function tankTakeaways(rows, latest, tanks, idsT) {
+  var out = [], N = latest.length; if (!N) return out;
+  var worst = latest.map(function (o) { var f = tankIssues(o); return {o: o, crit: f.filter(function (x) { return x[0] === 'crit'; }).length, all: f.length}; })
+    .sort(function (a, b) { return b.crit - a.crit || b.all - a.all; })[0];
+  if (worst && worst.all) out.push('Tank ' + esc(worst.o.tank) + ' needs attention first: ' + worst.all + ' issue' + (worst.all > 1 ? 's' : '') + (worst.crit ? ', ' + worst.crit + ' urgent' : '') + ' at its latest check.');
+  var dry = latest.filter(function (o) { return o.b15_standing_water === '2' && o.rain_2days === '0'; });
+  if (dry.length) out.push('Tank ' + dry.map(function (o) { return esc(o.tank); }).join(', ') + ' had water covering the surface with no heavy rain in the two days before, which points to a drainage problem rather than a rain surge.');
+  var alien = latest.filter(function (o) { return o.b18_alien_objects; });
+  if (N >= 2 && alien.length === N) out.push('Every tank had rubbish in it. That points to a habit (what gets flushed or dropped in) rather than a fault in one tank, so it’s a conversation with the house rather than a repair.');
+  else if (alien.length) out.push(alien.length + ' of ' + N + ' tanks had things in them that shouldn’t be there.');
+  var outOK = latest.filter(outsideOK), inside = latest.filter(function (o) { return tankIssues(o).some(function (f) { return f[0] !== 'warn' || /smell|Compost/.test(f[1]); }); });
+  if (outOK.length === N && inside.length) out.push('The outsides all look healthy while the problems are inside, so a lid-on look alone would miss them. Lifting the lid matters.');
+  var comp = latest.filter(function (o) { return o.c20_compost_look === '1'; });
+  if (comp.length) out.push('Compost isn’t breaking down in ' + comp.length + ' of ' + N + ' tanks. Worth checking it’s being raked behind the divider.');
+  // over time, per tank
+  var multi = idsT.filter(function (t) { return tanks[t].length > 1; });
+  if (multi.length) {
+    multi.forEach(function (t) {
+      var L = tanks[t].slice().sort(function (a, b) { return a._d.localeCompare(b._d); }), f = L[0], l = L[L.length - 1];
+      var fw = +f.b15_standing_water || 0, lw = +l.b15_standing_water || 0;
+      if (lw < fw) out.push('Tank ' + esc(t) + ': standing water has improved (' + lab('b15_standing_water', f.b15_standing_water).toLowerCase() + ' on ' + nice(f._d) + ' → ' + lab('b15_standing_water', l.b15_standing_water).toLowerCase() + ' on ' + nice(l._d) + ').');
+      else if (lw > fw) out.push('Tank ' + esc(t) + ': standing water has got worse (' + lab('b15_standing_water', f.b15_standing_water).toLowerCase() + ' → ' + lab('b15_standing_water', l.b15_standing_water).toLowerCase() + ').');
+      else if (lw === 2) out.push('Tank ' + esc(t) + ' has had water covering the surface at every check since ' + nice(f._d) + '. It isn’t clearing on its own.');
+    });
+  } else {
+    out.push('Only one check per tank so far, so no trends yet. The next round will show whether ' + (dry.length ? 'the standing water in Tank ' + dry.map(function (o) { return esc(o.tank); }).join(', ') + ' persists' : 'these problems persist') + '.');
+  }
+  return out;
 }
 
 /* ================================================================ TANKS */
@@ -518,7 +627,7 @@ function tankMeaning(rows, si) {
     '<div class="grid g2" style="margin-top:12px"><div class="card"><h3 style="margin-top:0">Tank by tank' + esc(lnote) + '</h3>' + map +
       '<p class="note">Green = fine · amber = watch · red = act. Every colour has a written label beside it.</p></div>' +
     '<div><h3 style="margin-top:0">What needs doing, most urgent first</h3>' + (flags || flag('good', 'Good', 'Nothing flagged in this selection.')) + '</div></div>' +
-    hist + '</section>';
+    hist + quickRead(tankTakeaways(rows, latest, tanks, ids)) + '</section>';
 }
 
 /* ------------------------------------------------------------ render */

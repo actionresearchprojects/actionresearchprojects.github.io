@@ -34,8 +34,16 @@ responses, these stay in the sheet and are only sent with the results code.
 
 ## Notes
 
+- A folded **Quick read** box at the foot of Part 2 gives a few light conclusions
+  from simple rules (`comfortTakeaways` / `tankTakeaways` in `app.js`): changes
+  since the previous round, words vs scale, fan avoidance for health reasons,
+  wide splits within one bedroom, mosquito hotspots, repeat tank problems.
+  It is left out of print.
+- The pages read the sheet live on every load or Refresh: a new submission
+  shows up straight away, with nothing to rebuild.
+
 - Automatic sorting of the Swahili free text (baridi/joto/upepo, negations such
   as "hakuna joto") is rough, and the page says so. The words are always shown.
-- After changing `app.js` or `style.css`, bump the `?v=` on the script/link tags
+- After changing `app.js` or `style.css`, bump the `?v=` on the script/link tags (currently v=7)
   in both `index.html` files so browsers fetch the new copy.
 - `noindex` on every page, and `/results/` is disallowed in `robots.txt`.

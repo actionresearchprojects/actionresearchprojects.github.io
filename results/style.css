@@ -105,6 +105,16 @@ table.list{border-collapse:collapse;width:100%;font-size:12.5px}
 .tankmap .h small{display:block;font-weight:400;color:var(--ink2)}
 .ok{background:#e3f5e6} .meh{background:#fff1cc} .no{background:#fbd9d2} .na{background:#f3f3f3;color:#888}
 
+/* quick read: folded away at the foot of Part 2 */
+details.quick{margin:18px 0 6px;background:#fbfbfa}
+details.quick summary{cursor:pointer;list-style:none}
+details.quick summary::-webkit-details-marker{display:none}
+details.quick summary::before{content:'▸ ';color:var(--ink2)}
+details.quick[open] summary::before{content:'▾ '}
+details.quick ul{margin:8px 0 4px 18px;padding:0}
+details.quick li{margin:4px 0}
+@media print{details.quick{display:none}}
+
 /* tooltip */
 .tip{position:fixed;z-index:50;pointer-events:none;background:#191919;color:#fff;font-size:12px;padding:5px 8px;border-radius:6px;max-width:260px;display:none}
 
