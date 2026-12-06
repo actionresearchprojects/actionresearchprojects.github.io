@@ -4,6 +4,7 @@ Allow: /
 Disallow: /admin/
 Disallow: /survey/
 Disallow: /tanks/
+Disallow: /results/
 Disallow: /embedded/
 
 Sitemap: https://actionresearchprojects.net/sitemap.xml

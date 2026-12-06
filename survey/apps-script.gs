@@ -4,15 +4,20 @@
  * Deploy this as a Web App and paste the /exec URL into CFG.endpoint
  * in survey/index.html. Full instructions in survey/README.md.
  *
- * Two jobs:
+ * Three jobs:
  *   1. receive finished surveys and append them to the Responses tab
  *   2. hand the roster (the Roster tab) to a phone — but only to one that
  *      sends the right access code, or a pass it was given for that code
+ *   3. hand the responses to the results page (/results/comfort/) — only for
+ *      the right results code or a pass. Names are never sent: the name
+ *      column is left out and people appear by person_id only.
  *
  * NOTHING SECRET LIVES IN THIS FILE. This repository is public.
  *   ACCESS_CODE  — set it in Apps Script: Project Settings → Script properties.
  *                  Change it there whenever you like; every phone then has to
  *                  be given the new code (their passes stop working at once).
+ *   RESULTS_CODE — the code for the results page. Optional: if it is not
+ *                  set, ACCESS_CODE opens the results page as well.
  *   PASS_SECRET  — created automatically the first time it is needed.
  */
 
@@ -39,6 +44,7 @@ function doPost(e) {
   catch (err) { return text('ERROR malformed payload'); }
 
   if (body && body.action === 'roster') return json(rosterRequest(body));
+  if (body && body.action === 'results') return json(resultsRequest(body));
 
   var lock = LockService.getScriptLock();
   try {
@@ -134,14 +140,34 @@ function doGet() {
    for LOCK_FOR — for everyone, because Apps Script cannot tell callers apart.
    Survey submissions are never affected by the lock. */
 function rosterRequest(body) {
+  var props = PropertiesService.getScriptProperties();
+  var code  = String(props.getProperty('ACCESS_CODE') || '').trim();
+  return gated(body, code, 'ROSTER_FAILS', function () {
+    return {ok: true, people: readRoster(), pass: makePass(code), days: PASS_DAYS};
+  });
+}
+
+/* The results page. Same rules as the roster, with its own code and its own
+   wrong-code counter. */
+function resultsRequest(body) {
+  var props = PropertiesService.getScriptProperties();
+  var code  = String(props.getProperty('RESULTS_CODE') || props.getProperty('ACCESS_CODE') || '').trim();
+  return gated(body, code, 'RESULTS_FAILS', function () {
+    var out = readResults(SHEET_NAME);
+    out.translations = readTranslations();
+    out.ok = true; out.pass = makePass(code); out.days = PASS_DAYS;
+    return out;
+  });
+}
+
+function gated(body, code, failKey, onOK) {
   var lock = LockService.getScriptLock();
   try {
     lock.waitLock(20000);
     var props = PropertiesService.getScriptProperties();
-    var code  = String(props.getProperty('ACCESS_CODE') || '').trim();
     if (!code) return {ok: false, error: 'not configured'};
 
-    var st = JSON.parse(props.getProperty('ROSTER_FAILS') || '{"n":0,"first":0,"until":0}');
+    var st = JSON.parse(props.getProperty(failKey) || '{"n":0,"first":0,"until":0}');
     var now = Date.now();
     if (st.until > now) return {ok: false, error: 'locked', retry_after_s: Math.ceil((st.until - now) / 1000)};
 
@@ -150,12 +176,12 @@ function rosterRequest(body) {
         if (now - st.first > FAIL_WINDOW) st = {n: 0, first: now, until: 0};
         st.n++;
         if (st.n >= MAX_FAILS) st.until = now + LOCK_FOR;
-        props.setProperty('ROSTER_FAILS', JSON.stringify(st));
+        props.setProperty(failKey, JSON.stringify(st));
         return st.until > now
           ? {ok: false, error: 'locked', retry_after_s: Math.ceil(LOCK_FOR / 1000)}
           : {ok: false, error: 'wrong code', tries_left: MAX_FAILS - st.n};
       }
-      props.setProperty('ROSTER_FAILS', JSON.stringify({n: 0, first: 0, until: 0}));
+      props.setProperty(failKey, JSON.stringify({n: 0, first: 0, until: 0}));
     } else if (body.pass) {
       // A forged pass cannot be guessed, so a bad one is not counted as an attempt;
       // it is most often an old pass from before the code was changed.
@@ -164,7 +190,7 @@ function rosterRequest(body) {
       return {ok: false, error: 'no code'};
     }
 
-    return {ok: true, people: readRoster(), pass: makePass(code), days: PASS_DAYS};
+    return onOK();
   } catch (err) {
     return {ok: false, error: 'server: ' + err};
   } finally {
@@ -196,6 +222,50 @@ function readRoster() {
       role: c('role') > -1 ? String(r[c('role')]).trim() : '',
       bed : /^\d+$/.test(bed) ? Number(bed) : null
     });
+  }
+  return out;
+}
+
+/* Every response row, as text, without the name column (or device). Dates the
+   sheet turned into date cells are written back out the way the app sent them. */
+var NEVER_SEND = ['name', 'device'];
+function readResults(tab) {
+  var ss = book(), sh = ss.getSheetByName(tab);
+  if (!sh || sh.getLastRow() < 2) return {fields: [], rows: []};
+  var tz = ss.getSpreadsheetTimeZone();
+  var v = sh.getRange(1, 1, sh.getLastRow(), sh.getLastColumn()).getValues();
+  var h = v[0].map(function (x) { return String(x).trim(); });
+  var rows = [];
+  for (var i = 1; i < v.length; i++) {
+    var o = {}, any = false;
+    for (var j = 0; j < h.length; j++) {
+      var k = h[j], x = v[i][j];
+      if (!k || NEVER_SEND.indexOf(k) > -1 || x === '' || x === null) continue;
+      if (Object.prototype.toString.call(x) === '[object Date]') {
+        x = Utilities.formatDate(x, tz, k === 'time' ? 'HH:mm' : /last_raked/.test(k) ? 'yyyy-MM' : 'yyyy-MM-dd');
+      }
+      o[k] = String(x); any = true;
+    }
+    if (any) rows.push(o);
+  }
+  return {fields: h.filter(function (k) { return k && NEVER_SEND.indexOf(k) === -1; }), rows: rows};
+}
+
+/* Optional tab "Translations": uid | b8_why_no_fan_en | c13_feel_words_en |
+   c14_more_detail_en | d25_seasonal_en | e_notes_en. The results page shows
+   these in grey under the Swahili. */
+function readTranslations() {
+  var sh = book().getSheetByName('Translations');
+  if (!sh || sh.getLastRow() < 2) return {};
+  var v = sh.getRange(1, 1, sh.getLastRow(), sh.getLastColumn()).getDisplayValues();
+  var h = v[0].map(function (x) { return String(x).trim(); });
+  var u = h.indexOf('uid'), out = {};
+  if (u < 0) return {};
+  for (var i = 1; i < v.length; i++) {
+    var id = String(v[i][u]).trim(); if (!id) continue;
+    var o = {};
+    for (var j = 0; j < h.length; j++) if (j !== u && h[j] && v[i][j] !== '') o[h[j]] = String(v[i][j]);
+    out[id] = o;
   }
   return out;
 }
