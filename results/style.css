@@ -126,14 +126,53 @@ body.gated .picker,body.gated #refresh,body.gated #print,body.gated #signout{dis
 .gate .err{color:#b3261e;min-height:20px;font-size:13px}
 .loading{text-align:center;color:var(--ink2);margin:16vh 0}
 
+/* print / PDF: A4 landscape, each part on its own page, same grids as on screen */
+.printonly{display:none}
 @media print{
-  @page{size:A4 landscape;margin:10mm}
-  body{background:#fff;font-size:11px}
-  .bar,.noprint{display:none!important}
+  @page{size:A4 landscape;margin:9mm 10mm}
+  html,body{background:#fff}
+  body{font-size:9.5px;line-height:1.3;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .bar,.noprint,#updated,.tip{display:none!important}
+  .printonly{display:inline;margin-left:auto;color:var(--ink2);font-size:9px}
   main{max-width:none;padding:0}
+  .scope{padding:5px 10px;margin-bottom:8px;border-left-width:4px}
+  .scope b{font-size:12px}
+
   section.part{break-before:page}
   section.part:first-of-type{break-before:auto}
-  .card,.flag,.scroll{break-inside:avoid}
-  .scroll{overflow:visible;border:0}
-  .list thead th{position:static}
+  h2.newpage{break-before:page;margin-top:0}
+  h1{font-size:16px} h2{font-size:13px;margin:10px 0 4px;break-after:avoid} h3{font-size:10.5px;margin:7px 0 3px;break-after:avoid}
+  .sub{margin-bottom:6px} .kicker{font-size:8.5px} .note{font-size:8.5px}
+
+  /* keep the screen grid in print (Chrome sizes print media below the phone breakpoints) */
+  .grid{gap:7px}
+  .g2{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  .g3{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  .g4{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+  .card{padding:7px 9px;border-radius:6px;break-inside:avoid}
+  .stat .n{font-size:20px} .stat .l{font-size:8.5px}
+  .flag{padding:4px 8px;margin-bottom:4px;break-inside:avoid}
+  .tag{font-size:8px}
+  .keep{break-inside:avoid}
+
+  /* tables flow across pages; the header row repeats */
+  .scroll{overflow:visible;border:0;border-radius:0;background:none}
+  table.list{font-size:8px}
+  .list th,.list td{padding:2.2px 4px}
+  .list thead{display:table-header-group}
+  .list thead th{position:static;font-size:7.5px;background:#f4f4f4}
+  .list tr{break-inside:avoid}
+  .list.nw td{white-space:normal}
+  .list td.wrap{min-width:0}
+
+  /* charts */
+  .legend{font-size:7.5px;gap:6px;margin:2px 0 3px} .legend i{width:8px;height:8px}
+  .trow{margin:2px 0;gap:6px} .tl{width:66px;font-size:8.5px} .tl small{font-size:7px}
+  .dbar{height:13px} .seg{font-size:7.5px;border-radius:2px}
+  .tm{width:28px;font-size:8px}
+  .hb,.bedrow{margin:2px 0;gap:5px} .hl{width:118px;font-size:8.5px} .ht{height:8px} .hv{width:38px;font-size:8.5px}
+  .dot{width:11px;height:11px}
+  .tankmap{font-size:8.5px;gap:2px} .tankmap div{padding:3px 5px}
+  .chip{font-size:7.5px;padding:0 6px;vertical-align:1px}
+  details.quick{display:none}
 }

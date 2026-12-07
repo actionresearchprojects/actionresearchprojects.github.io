@@ -44,6 +44,6 @@ responses, these stay in the sheet and are only sent with the results code.
 
 - Automatic sorting of the Swahili free text (baridi/joto/upepo, negations such
   as "hakuna joto") is rough, and the page says so. The words are always shown.
-- After changing `app.js` or `style.css`, bump the `?v=` on the script/link tags (currently v=7)
+- After changing `app.js` or `style.css`, bump the `?v=` on the script/link tags (currently v=9)
   in both `index.html` files so browsers fetch the new copy.
 - `noindex` on every page, and `/results/` is disallowed in `robots.txt`.

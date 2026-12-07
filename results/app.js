@@ -274,7 +274,7 @@ function comfortListing(rows, si) {
     '<p class="sub">' + rows.length + ' responses' + (multi ? ', grouped by round' : '') + '. Names are never sent to this page; people appear by roster ID. ▲ = form open for more than half an hour.</p>' +
     '<div class="scroll"><table class="list nw"><thead><tr>' + cols.map(function (c) { return '<th>' + c[0] + '</th>'; }).join('') + '</tr></thead><tbody>' + body + '</tbody></table></div>' +
     (obs.length ? '<p class="note"><b>Room observations (only on forms Glory asked, not self-filled):</b> ' + esc(obs.join(' · ')) + '</p>' : '') +
-    '<h2>Their own words</h2><p class="sub">Exactly as typed' + (anyTr ? ', with the English translation underneath in grey where one has been added to the sheet’s Translations tab' : '. English translations appear here once they are added to the survey sheet’s Translations tab') + '. Row numbers match the table above.</p>' +
+    '<h2 class="newpage">Their own words</h2><p class="sub">Exactly as typed' + (anyTr ? ', with the English translation underneath in grey where one has been added to the sheet’s Translations tab' : '. English translations appear here once they are added to the survey sheet’s Translations tab') + '. Row numbers match the table above.</p>' +
     '<div class="scroll"><table class="list"><thead><tr><th>#</th><th>Who</th><th>Why no fan</th><th>How do you feel in this room? (before any options)</th><th>Say more: how hot or cold, and why</th><th>When are mosquitoes worse?</th><th>Anything else</th></tr></thead><tbody>' + words + '</tbody></table></div></section>';
 }
 
@@ -302,7 +302,7 @@ function comfortMeaning(rows, si) {
   var trendNote = one ? 'Every round is shown for context; rounds outside your selection are faded.' : 'One bar per selected round.';
   var fanRate = (one ? allDays : S.sel.slice().sort()).map(function (d) {
     var L = g[d], u = L.filter(function (o) { return o.b7_used_fan === '1'; }).length;
-    return '<div class="hb' + (one && d !== S.sel[0] ? '" style="opacity:.45' : '') + '"><div class="hl">' + nice(d) + '</div><div class="ht"><div class="hf" style="width:' + (100 * u / L.length) + '%" data-tip="' + u + ' of ' + L.length + ' used a fan"></div></div><div class="hv">' + u + ' of ' + L.length + '</div></div>';
+    return '<div class="hb' + (one && d !== S.sel[0] ? '" style="opacity:.45' : '') + '"><div class="hl">' + nice(d) + '</div><div class="ht"><div class="hf" style="width:' + (100 * u / L.length) + '%' + (u ? '' : ';min-width:0') + '" data-tip="' + u + ' of ' + L.length + ' used a fan"></div></div><div class="hv">' + u + ' of ' + L.length + '</div></div>';
   }).join('');
 
   // bedrooms
@@ -342,7 +342,7 @@ function comfortMeaning(rows, si) {
       '<p class="note">Out of the ' + noFan.length + ' who didn’t use a fan. Sorted by keyword like the chart above.' +
       (health.length ? ' Health reasons: ' + esc(health.map(who).join(', ')) + '. If fans are thought to cause chest illness, they won’t be used in hot spells either.' : '') + '</p>' +
     '</div></div>' +
-    '<h2>Bedrooms, sleep, clothing and mosquitoes ' + sc + '</h2>' +
+    '<h2 class="newpage">Bedrooms, sleep, clothing and mosquitoes ' + sc + '</h2>' +
     '<div class="grid g3"><div class="card">' +
       '<h3 style="margin-top:0">Last night, by bedroom (one dot per response)</h3>' + legend(SENS) + beds +
       '<p class="note">Hover a dot for who and when.' + (one ? '' : ' Across several rounds the same girl appears once per round.') + '</p>' +
@@ -380,7 +380,7 @@ function comfortChecks(rows, one) {
   var self = rows.filter(function (o) { return o.mode === 'self'; }).length;
   if (self) out += flag('warn', 'Mode', '<b>' + self + ' of ' + rows.length + ' were self-filled.</b> Self-filled forms skip the room observations (doors, people, fans, curtains), and answers may bunch at “OK” more than when Glory asks.');
   if (!out) out = flag('good', 'Clean', 'No duplicates, missing IDs, old app versions or long-open forms in this selection.');
-  return '<h2>Data checks before quoting these numbers</h2>' + out;
+  return '<div class="keep"><h2>Data checks before quoting these numbers</h2>' + out + '</div>';
 }
 
 /* ------------------------------------------------ quick read (automatic) */
@@ -606,12 +606,12 @@ function tankMeaning(rows, si) {
   var dates = S.sel.slice().sort();
   if (dates.length > 1) {
     var SW = {'0': ['ok', 'None'], '1': ['meh', 'Puddles'], '2': ['no', 'Covered']};
-    hist = '<h2>Standing water, check by check <span class="chip all">' + esc(si.short) + '</span></h2><div class="card"><div class="tankmap" style="grid-template-columns:110px repeat(' + ids.length + ',minmax(0,1fr))"><div class="h"></div>' +
+    hist = '<div class="keep"><h2>Standing water, check by check <span class="chip all">' + esc(si.short) + '</span></h2><div class="card"><div class="tankmap" style="grid-template-columns:110px repeat(' + ids.length + ',minmax(0,1fr))"><div class="h"></div>' +
       ids.map(function (t) { return '<div class="h">Tank ' + esc(t) + '</div>'; }).join('') +
       dates.map(function (d) { return '<div class="h">' + nice(d) + '</div>' + ids.map(function (t) {
         var o = tanks[t].filter(function (x) { return x._d === d; })[0]; if (!o) return cell('na', 'not checked');
         var s = SW[o.b15_standing_water] || ['na', '—']; return cell(s[0], s[1] + (o.b15_depth_cm ? ' ~' + o.b15_depth_cm + ' cm' : ''));
-      }).join(''); }).join('') + '</div></div>';
+      }).join(''); }).join('') + '</div></div></div>';
   }
 
   var first = S.rounds[0] === S.sel.slice().sort()[0] && S.rounds.length === 1;
@@ -634,7 +634,8 @@ function tankMeaning(rows, si) {
 function render() {
   var rows = selectedRows(), si = scopeInfo(), noun = KIND === 'tanks' ? 'tank checks' : 'responses';
   $('#scope').innerHTML = '<b>Showing: ' + esc(si.label) + '</b>' + si.chip + '<span class="what">' + si.n + ' ' + noun + ' · ' +
-    (si.short === 'all rounds' ? 'the whole record so far' : S.sel.length === 1 ? 'one round only; pick more from the dates menu' : 'the rounds ticked in the dates menu') + '</span>';
+    (si.short === 'all rounds' ? 'the whole record so far' : S.sel.length === 1 ? 'one round only<span class="noprint">; pick more from the dates menu</span>' : 'the rounds ticked in the dates menu') + '</span>' +
+    '<span class="printonly">Printed ' + new Date().toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'}) + ' from actionresearchprojects.net/results · ' + (KIND === 'tanks' ? 'tank monitoring' : 'House 5 comfort survey') + '</span>';
   $('#out').innerHTML = KIND === 'tanks' ? tankListing(rows, si) + tankMeaning(rows, si) : comfortListing(rows, si) + comfortMeaning(rows, si);
   document.title = (KIND === 'tanks' ? 'Tank monitoring results' : 'Comfort survey results') + ' · ' + si.short + ' · ARC';
 }
