@@ -39,11 +39,15 @@ responses, these stay in the sheet and are only sent with the results code.
   since the previous round, words vs scale, fan avoidance for health reasons,
   wide splits within one bedroom, mosquito hotspots, repeat tank problems.
   It is left out of print.
+- **CSV** (next to Print / PDF) downloads the raw rows for the rounds ticked in the
+  Dates menu: one line per response, a `round` column first, every column the
+  sheet sends, then any `*_en` columns from the Translations tab. UTF-8 with BOM
+  so Excel shows Swahili correctly. Made in the browser; nothing is stored.
 - The pages read the sheet live on every load or Refresh: a new submission
   shows up straight away, with nothing to rebuild.
 
 - Automatic sorting of the Swahili free text (baridi/joto/upepo, negations such
   as "hakuna joto") is rough, and the page says so. The words are always shown.
-- After changing `app.js` or `style.css`, bump the `?v=` on the script/link tags (currently v=9)
+- After changing `app.js` or `style.css`, bump the `?v=` on the script/link tags (currently v=10)
   in both `index.html` files so browsers fetch the new copy.
 - `noindex` on every page, and `/results/` is disallowed in `robots.txt`.

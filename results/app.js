@@ -630,6 +630,38 @@ function tankMeaning(rows, si) {
     hist + quickRead(tankTakeaways(rows, latest, tanks, ids)) + '</section>';
 }
 
+/* ------------------------------------------------------------ CSV export */
+// The raw rows for the rounds ticked in the picker, one line per response,
+// every column the sheet sends (names never come from the server), plus the
+// English from the Translations tab where there is some. Opens in Excel.
+function csvCell(v) {
+  var t = v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+  if (/^[=+@\t\r]/.test(t) || /^-[^\d.]/.test(t)) t = "'" + t;   // stop Excel reading text as a formula
+  return /[",\r\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+}
+function exportCSV() {
+  var rows = selectedRows().slice().sort(function (a, b) {
+    return a._d.localeCompare(b._d) || String(a.tank || a.submitted_at || '').localeCompare(String(b.tank || b.submitted_at || ''), undefined, {numeric: true});
+  });
+  if (!rows.length) return;
+  var cols = ['round'], seen = {round: 1, _d: 1};
+  rows.forEach(function (o) { Object.keys(o).forEach(function (k) { if (!seen[k]) { seen[k] = 1; cols.push(k); } }); });
+  var trCols = [];
+  rows.forEach(function (o) { Object.keys(S.tr[o.uid] || {}).forEach(function (k) { if (k !== 'uid' && !seen[k]) { seen[k] = 1; trCols.push(k); } }); });
+  var lines = [cols.concat(trCols).map(csvCell).join(',')];
+  rows.forEach(function (o) {
+    var t = S.tr[o.uid] || {};
+    lines.push(cols.map(function (k) { return csvCell(k === 'round' ? o._d : o[k]); })
+      .concat(trCols.map(function (k) { return csvCell(t[k]); })).join(','));
+  });
+  var sel = S.sel.slice().sort(), span = sel.length === 1 ? sel[0] : sel[0] + '_to_' + sel[sel.length - 1];
+  var name = 'ARC-' + (KIND === 'tanks' ? 'tank-checks' : 'comfort-survey') + '_' + span + '.csv';
+  var blob = new Blob(['\ufeff' + lines.join('\r\n') + '\r\n'], {type: 'text/csv;charset=utf-8'});
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+}
+
 /* ------------------------------------------------------------ render */
 function render() {
   var rows = selectedRows(), si = scopeInfo(), noun = KIND === 'tanks' ? 'tank checks' : 'responses';
@@ -685,6 +717,7 @@ function boot() {
   });
   $('#refresh').addEventListener('click', function () { $('#out').style.opacity = .4; load(KIND).then(function (r) { $('#out').style.opacity = 1; r.ok ? start(r) : showGate(errText(r)); }); });
   $('#print').addEventListener('click', function () { window.print(); });
+  $('#csv').addEventListener('click', exportCSV);
   $('#signout').addEventListener('click', function () { localStorage.removeItem(PASS_KEY('comfort')); localStorage.removeItem(PASS_KEY('tanks')); showGate(''); });
   if (!EP[KIND]) { showGate('This page has no endpoint configured.'); return; }
   load(KIND).then(function (r) { $('#loading').style.display = 'none'; r.ok ? start(r) : showGate(errText(r)); })
